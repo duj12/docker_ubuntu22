@@ -1,5 +1,5 @@
 #!/bin/bash
-# enter-container.sh - 容器进入脚本
+# enter-container.sh - 修复版
 
 # 颜色定义
 RED='\033[0;31m'
@@ -22,13 +22,54 @@ echo ""
 # 检查容器状态
 if [ "$(docker ps -q -f name=$CONTAINER_NAME)" ]; then
     echo -e "${GREEN}[OK] 容器正在运行${NC}"
-    echo -e "${BLUE}[INFO] 进入容器...${NC}"
     
-    # 传递所有参数给 docker exec
-    if [ $# -eq 0 ]; then
-        docker exec -it $CONTAINER_NAME bash
+    # 检查容器内用户是否存在
+    echo -e "${BLUE}[INFO] 检查容器内用户配置...${NC}"
+    
+    # 运行用户检查
+    docker exec $CONTAINER_NAME bash -c "
+        if id -u $CURRENT_USER >/dev/null 2>&1; then
+            echo '用户 $CURRENT_USER 存在'
+            exit 0
+        else
+            echo '用户 $CURRENT_USER 不存在'
+            exit 1
+        fi
+    " > /dev/null 2>&1
+    
+    if [ $? -eq 0 ]; then
+        echo -e "${GREEN}[OK] 容器内用户配置正常${NC}"
+        echo -e "${BLUE}[INFO] 进入容器...${NC}"
+        
+        # 正常进入
+        if [ $# -eq 0 ]; then
+            docker exec -it $CONTAINER_NAME bash
+        else
+            docker exec -it $CONTAINER_NAME "$@"
+        fi
     else
-        docker exec -it $CONTAINER_NAME "$@"
+        echo -e "${YELLOW}[WARN] 容器内用户配置有问题${NC}"
+        echo -e "${BLUE}[INFO] 使用修复模式进入...${NC}"
+        
+        # 使用修复模式进入
+        docker exec -it $CONTAINER_NAME bash -c "
+            # 临时设置用户环境
+            export USER=$CURRENT_USER
+            export HOME=/home/$CURRENT_USER
+            export PS1='(${CONDA_DEFAULT_ENV:-base}) \u@\h:\w\$ '
+            
+            # 如果家目录不存在，创建它
+            if [ ! -d \"\$HOME\" ]; then
+                mkdir -p \$HOME
+            fi
+            
+            cd /workspace
+            echo '=== 注意 ==='
+            echo '用户配置不完整，但可以临时使用'
+            echo '要彻底修复，请运行: ./fix-user.sh'
+            echo ''
+            exec bash
+        "
     fi
     
 elif [ "$(docker ps -aq -f status=exited -f name=$CONTAINER_NAME)" ]; then
@@ -39,6 +80,9 @@ elif [ "$(docker ps -aq -f status=exited -f name=$CONTAINER_NAME)" ]; then
     if [ "$(docker ps -q -f name=$CONTAINER_NAME)" ]; then
         echo -e "${GREEN}[OK] 容器已启动${NC}"
         echo -e "${BLUE}[INFO] 进入容器...${NC}"
+        
+        # 等待用户创建完成
+        sleep 1
         
         if [ $# -eq 0 ]; then
             docker exec -it $CONTAINER_NAME bash
@@ -54,8 +98,6 @@ else
     echo ""
     echo "请先创建容器:"
     echo "  ${GREEN}./docker-run.sh${NC}"
-    echo "  或"
-    echo "  ${GREEN}./docker-manage.sh${NC} (然后选择选项1)"
     echo ""
     
     # 询问是否创建容器
