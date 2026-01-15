@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  cuda-ubuntu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: "${USER}_cuda_ubuntu22"
+    hostname: "${USER}-cuda-ubuntu22"
+    runtime: nvidia
+    shm_size: '16g'
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    user: "${UID}:${GID}"
+    network_mode: host
+    environment:
+      - DISPLAY=${DISPLAY}
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - DOCKER_USER=${USER}
+      - DOCKER_UID=${UID}
+      - DOCKER_GID=${GID}
+      - USER=${USER}
+      - HOME=${HOME}
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${HOME}/.ssh:/home/${USER}/.ssh:ro
+      - ${HOME}/miniconda3:/home/${USER}/miniconda3
+      - ${HOME}/anaconda3:/home/${USER}/anaconda3
+      - ${HOME}/docker_workspace:/workspace
+      - ${HOME}/docker_workspace:/home/${USER}/workspace
+      - /data/megastore/SHARE:/data/megastore/SHARE
+      - /data/megastore/Datasets:/data/megastore/Datasets
+      - /data/megastore/Projects:/data/megastore/Projects
+      - /mnt/nas/Datasets:/mnt/nas/Datasets
+      - /mnt/nas/Datasets2:/mnt/nas/Datasets2
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    ipc: host
+    privileged: false
+
+# 可选：数据卷定义
+volumes:
+  user-workspace:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${HOME}/docker_workspace
