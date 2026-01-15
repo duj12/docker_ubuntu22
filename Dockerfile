@@ -1,5 +1,7 @@
 # Dockerfile - 修复版
-FROM nvidia/cuda:12.8.1-cudnn-devel-ubuntu22.04
+# FROM nvidia/cuda:12.8.1-cudnn-devel-ubuntu22.04
+FROM harbor.xmov.ai/xmov/cuda:12.8.1-cudnn-devel-ubuntu22.04
+
 
 # 设置环境变量避免交互式安装
 ENV DEBIAN_FRONTEND=noninteractive
